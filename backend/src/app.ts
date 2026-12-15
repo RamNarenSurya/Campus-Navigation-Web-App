@@ -1,5 +1,8 @@
 import cors from 'cors';
 import express, { NextFunction, Request, Response } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { repository } from './db/repository.js';
 import { calculateShortestRoute, RoutingError } from './routing/dijkstra.js';
 
@@ -230,6 +233,20 @@ export function createApp() {
       next(err);
     }
   });
+
+  // Serve built frontend bundle in production (e.g., Render single Web Service)
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const frontendDist = path.resolve(__dirname, '../../frontend/dist');
+  if (fs.existsSync(frontendDist)) {
+    app.use(express.static(frontendDist));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(frontendDist, 'index.html'));
+    });
+  }
 
   app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
     console.error(err);
